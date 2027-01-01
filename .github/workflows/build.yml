@@ -13,6 +13,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Ekstrak panel.zip
+        run: |
+          if [ -f panel.zip ]; then unzip -oq panel.zip -x '.github/*'; fi
       - name: Baca versi
         id: v
         run: |
