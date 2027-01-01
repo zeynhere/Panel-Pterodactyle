@@ -1,29 +1,44 @@
-name: Build APK
+name: Release APK
 on:
-  workflow_dispatch:
   push:
+    branches: [main, master]
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency: release
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Baca versi
+        id: v
+        run: |
+          VER=$(sed -nE 's/^[[:space:]]*versionName "([^"]+)".*/\1/p' app/build.gradle)
+          test -n "$VER"
+          echo "tag=v$VER" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            echo "::notice::v$VER dah wujud. Naikkan versionName untuk release baru."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v4
+        if: steps.v.outputs.new
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.v.outputs.new
         with:
           gradle-version: "8.9"
       - name: Build
+        if: steps.v.outputs.new
         run: |
-          unzip -o panel.zip -d src
-          cd src
           bash get-proot.sh
           gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../MyPanel.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "panel-${{ steps.v.outputs.tag }}.apk"
       - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" MyPanel.apk --title "MyPanel ${{ github.run_number }}" --notes "APK"
+        if: steps.v.outputs.new
+        run: gh release create "${{ steps.v.outputs.tag }}" panel-*.apk --target "$GITHUB_SHA" --latest --generate-notes
