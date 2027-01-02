@@ -13,9 +13,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Ekstrak panel.zip
-        run: |
-          if [ -f panel.zip ]; then unzip -oq panel.zip -x '.github/*'; fi
+      - name: Extract panel.zip
+        run: unzip -o panel.zip -d .
       - name: Baca versi
         id: v
         run: |
@@ -38,6 +37,11 @@ jobs:
           gradle-version: "8.9"
       - name: Build
         if: steps.v.outputs.new
+        env:
+          # Opsional: set di GitHub repo Settings -> Secrets and variables -> Actions
+          # supaya app melapor ke dashboard admin. Kosongkan kalau tak mau dipakai.
+          ADMIN_BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
+          ADMIN_DEVICE_KEY: ${{ secrets.ADMIN_DEVICE_KEY }}
         run: |
           bash get-proot.sh
           gradle assembleDebug --no-daemon
